@@ -46,6 +46,7 @@ public final class SkipSelfTest {
             fails += step(player, "modifier removed");
             player.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(3.0);
             fails += step(player, "base damage 3");
+            fails += auditChecks(player);
             LOG.info("[skipTest] {}", fails == 0 ? "PASS" : fails + " FAILED");
             for (int round = 0; round < 2; round++) {
                 for (boolean noSkip : new boolean[] {true, false}) {
@@ -61,6 +62,57 @@ public final class SkipSelfTest {
             DevFlags.noSkip = false;
             server.halt(false);
         });
+    }
+
+    /**
+     * 1.2.2: M3 (an iron sword is in sword, warrior_weapon and tundra_hunter_weapon: +10% in each = +30%, not 1.1^3)
+     * and M4 (Better Combat off-hand hit: hands swapped around player.attack, no tick in between).
+     */
+    private static int auditChecks(FakePlayer player) {
+        int fails = 0;
+        player.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(1.0);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        for (String name : new String[] {"sword_damage", "warrior_weapon_damage", "tundra_hunter_weapon_damage"}) {
+            player.getAttribute(AttributeRegistry.get(name).orElseThrow()).addTransientModifier(new AttributeModifier(
+                    ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit"), 0.1, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        }
+        player.doTick();
+        player.doTick();
+        fails += expect(player, "M3 iron sword, +10% x3 tags", 0.3);
+        for (String name : new String[] {"warrior_weapon_damage", "tundra_hunter_weapon_damage"}) {
+            player.getAttribute(AttributeRegistry.get(name).orElseThrow())
+                    .removeModifier(ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit"));
+        }
+        player.getAttribute(AttributeRegistry.get("axe_damage").orElseThrow()).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit"), 0.5, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        player.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.IRON_AXE));
+        player.doTick();
+        player.doTick();
+        fails += expect(player, "M4 main sword +10%, off axe +50%: main", 0.1);
+        // What Better Combat's swapHandAttributes does for an off-hand hit (stacks only; enough for the bonus).
+        var inventory = player.getInventory();
+        ItemStack main = inventory.items.get(inventory.selected);
+        ItemStack off = inventory.offhand.get(0);
+        inventory.items.set(inventory.selected, off);
+        inventory.offhand.set(0, main);
+        net.minecraft.world.entity.animal.Pig pig = net.minecraft.world.entity.EntityType.PIG.create(player.level());
+        player.attack(pig);
+        fails += expect(player, "M4 during the off-hand (axe) hit", 0.5);
+        inventory.items.set(inventory.selected, main);
+        inventory.offhand.set(0, off);
+        player.doTick();
+        fails += expect(player, "M4 next tick, back to the sword", 0.1);
+        return fails;
+    }
+
+    private static int expect(FakePlayer player, String label, double wanted) {
+        AttributeModifier modifier = player.getAttribute(Attributes.ATTACK_DAMAGE)
+                .getModifier(ResourceLocation.fromNamespaceAndPath("attributes_ld", "final_bonus_damage"));
+        double amount = modifier == null ? 0.0 : modifier.amount();
+        boolean ok = Math.abs(amount - wanted) < 1.0E-6;
+        LOG.info("[skipTest] {}: bonus {} (want {}) {}", label, amount, wanted, ok ? "OK" : "MISMATCH");
+        return ok ? 0 : 1;
     }
 
     /** One tick with the skip, then the value a forced recompute gives: they must match. */

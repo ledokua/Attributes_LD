@@ -4,6 +4,8 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import net.fabricmc.loader.api.FabricLoader;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.io.Reader;
@@ -14,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class AttributesLdConfig {
+    private static final Logger LOGGER = LoggerFactory.getLogger("attributes_ld");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Path CONFIG_PATH = FabricLoader.getInstance().getConfigDir().resolve("attributes_ld.json");
 
@@ -44,7 +47,9 @@ public final class AttributesLdConfig {
             }
             return loaded;
         } catch (IOException | JsonParseException e) {
-            save(defaults);
+            // Keep the owner's file (a typo shouldn't wipe it, audit M2); run on the defaults until it's fixed.
+            LOGGER.error("Could not read {}; using the default settings this run and leaving the file as it is",
+                    CONFIG_PATH, e);
             return defaults;
         }
     }
@@ -55,7 +60,8 @@ public final class AttributesLdConfig {
             try (Writer writer = Files.newBufferedWriter(CONFIG_PATH)) {
                 GSON.toJson(data, writer);
             }
-        } catch (IOException ignored) {
+        } catch (IOException e) {
+            LOGGER.error("Could not write {}", CONFIG_PATH, e);
         }
     }
 
@@ -64,12 +70,13 @@ public final class AttributesLdConfig {
         /**
          * Percent-point converters (registered as attributes_ld:<key>): the player's value v becomes an
          * ADD_MULTIPLIED_BASE modifier of v / 100 on the target attribute. Set a target to "" to turn one off
-         * (the attribute stays registered for items that carry it). Needs a restart.
+         * (the attribute stays registered for items that carry it). Needs a restart. The keys are fixed
+         * ({@link PercentConverters}); unknown keys are ignored with a warning.
          */
         public Map<String, String> percentConverters = new LinkedHashMap<>();
 
         public boolean isEnabled(String attributeId) {
-            return enabledAttributes.getOrDefault(attributeId, false);
+            return Boolean.TRUE.equals(enabledAttributes.get(attributeId)); // null counts as off (audit M2)
         }
 
         public static ConfigData defaults() {
@@ -97,11 +104,7 @@ public final class AttributesLdConfig {
             data.enabledAttributes.put("deadeye_weapon_damage", true);
             data.enabledAttributes.put("war_archer_weapon_damage", true);
             data.enabledAttributes.put("tundra_hunter_weapon_damage", true);
-            data.percentConverters.put("ranged_damage_percent", "ranged_weapon:damage");
-            for (String school : new String[]{"arcane", "fire", "frost", "healing", "air", "earth", "water",
-                    "lightning", "nature", "soul"}) {
-                data.percentConverters.put(school + "_power_percent", "spell_power:" + school);
-            }
+            data.percentConverters.putAll(PercentConverters.DEFAULT_TARGETS);
             return data;
         }
     }

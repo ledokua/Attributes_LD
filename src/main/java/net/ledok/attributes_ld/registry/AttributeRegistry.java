@@ -2,17 +2,21 @@ package net.ledok.attributes_ld.registry;
 
 import net.ledok.attributes_ld.attribute.*;
 import net.ledok.attributes_ld.config.AttributesLdConfig;
+import net.ledok.attributes_ld.config.PercentConverters;
 import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
 
 public class AttributeRegistry {
+    private static final Logger LOGGER = LoggerFactory.getLogger("attributes_ld");
     private static final Map<String, Holder<Attribute>> ATTRIBUTES = new LinkedHashMap<>();
     /** weapon attribute name -> its "_percent" twin (percent points added to the formula's b). */
     private static final Map<String, Holder<Attribute>> PERCENT_TWINS = new LinkedHashMap<>();
@@ -60,9 +64,10 @@ public class AttributeRegistry {
     /**
      * Percent-point attributes (1.2.0): Dungeon Difficulty can only scale flat ADD_VALUE stats on items, so armor carries
      * a plain number (232 = +232%) that grows with the item level, and this mod turns the player's total into a %.
-     * Every weapon attribute gets a twin "<name>_percent" (added to b in the weapon formula); the converters from the
-     * config ("ranged_damage_percent" -> ranged_weapon:damage, "<school>_power_percent" -> spell_power:<school>) become
-     * one ADD_MULTIPLIED_BASE modifier on their target attribute.
+     * Every weapon attribute gets a twin "<name>_percent" (added to b in the weapon formula); the converters
+     * ("ranged_damage_percent" -> ranged_weapon:damage, "<school>_power_percent" -> spell_power:<school>) become
+     * one ADD_MULTIPLIED_BASE modifier on their target attribute. Converter names are fixed in code (1.2.2, audit M1:
+     * they are registry entries and must match on client and server); the config only sets their targets.
      */
     private static void registerPercentAttributes() {
         for (String name : new java.util.ArrayList<>(ATTRIBUTES.keySet())) {
@@ -70,13 +75,14 @@ public class AttributeRegistry {
             PERCENT_TWINS.put(name, Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
                     ResourceLocation.fromNamespaceAndPath("attributes_ld", twin), new PercentAttribute(twin)));
         }
-        for (Map.Entry<String, String> entry : config.percentConverters.entrySet()) {
-            if (ATTRIBUTES.containsKey(entry.getKey()) || entry.getKey().endsWith("_percent") && PERCENT_TWINS.containsKey(
-                    entry.getKey().substring(0, entry.getKey().length() - "_percent".length()))) {
-                continue; // name taken by a weapon attribute or a twin
-            }
-            String targetId = entry.getValue() == null ? "" : entry.getValue().trim();
+        Map<String, String> targets = PercentConverters.resolveTargets(config.percentConverters, LOGGER::warn);
+        for (Map.Entry<String, String> entry : targets.entrySet()) {
+            String targetId = entry.getValue();
             ResourceLocation target = targetId.isEmpty() ? null : ResourceLocation.tryParse(targetId);
+            if (!targetId.isEmpty() && target == null) {
+                LOGGER.warn("attributes_ld.json: percentConverters target '{}' of '{}' is not a valid id; converter off",
+                        targetId, entry.getKey());
+            }
             CONVERTERS.put(entry.getKey(), Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
                     ResourceLocation.fromNamespaceAndPath("attributes_ld", entry.getKey()), new PercentAttribute(entry.getKey())));
             if (target != null) {

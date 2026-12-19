@@ -2,11 +2,13 @@ package net.ledok.attributes_ld.mixin;
 
 import net.ledok.attributes_ld.registry.AttributeRegistry;
 import net.ledok.attributes_ld.util.AttributeVersion;
+import net.ledok.attributes_ld.util.WeaponBonus;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -34,6 +36,10 @@ import java.util.Map;
  * base - 1), so the final value is exactly the formula's result whatever other multipliers the player has (an
  * ADD_VALUE bonus got multiplied again by them). The modifier is only touched when its value changes, so the
  * attribute isn't re-synced to the client every tick. Runs on the server only.
+ *
+ * <p>It is also recomputed at the start of every server-side {@link Player#attack}: Better Combat's off-hand attack
+ * swaps the hands for the duration of the hit (no tick runs in between), so the weapon in the main-hand slot at that
+ * moment is the off-hand weapon and its own type bonus must apply (audit M4, 1.2.2).
  */
 @Mixin(Player.class)
 public abstract class PlayerEntityMixin extends LivingEntity {
@@ -92,9 +98,34 @@ public abstract class PlayerEntityMixin extends LivingEntity {
         this.attributes_ld$lastTick = this.tickCount;
     }
 
+    /**
+     * Better Combat 2.4.0 runs an off-hand hit as: swap hand stacks and item modifiers, {@code player.attack(target)},
+     * swap back. Recompute for whatever is in the main hand right now; if anything differs from the last update (the
+     * swap), the next tick does a full update again for the real main hand.
+     */
+    @Inject(method = "attack", at = @At("HEAD"))
+    private void attributes_ld$updateBeforeAttack(Entity target, CallbackInfo ci) {
+        if (this.level().isClientSide) {
+            return;
+        }
+        AttributeVersion map = (AttributeVersion) this.getAttributes();
+        if (map.attributes_ld$version() == this.attributes_ld$lastVersion
+                && this.getMainHandItem().getItem() == this.attributes_ld$lastMain
+                && this.getOffhandItem().getItem() == this.attributes_ld$lastOff) {
+            return; // same state as the last update: the modifier is already right
+        }
+        attributes_ld$updateAttackDamage();
+        this.attributes_ld$lastVersion = -1; // force a full update on the next tick
+    }
+
     @Unique
     private void attributes_ld$update() {
         attributes_ld$updatePercentConverters();
+        attributes_ld$updateAttackDamage();
+    }
+
+    @Unique
+    private void attributes_ld$updateAttackDamage() {
         if (attributes_ld$weaponTagAttributes == null) {
             attributes_ld$weaponTagAttributes = attributes_ld$buildWeaponTagAttributes();
         }
@@ -161,12 +192,16 @@ public abstract class PlayerEntityMixin extends LivingEntity {
         }
     }
 
-    /** Runs the formula for every weapon attribute whose tag the stack is in. The off hand only gets the shield bonus. */
+    /**
+     * Sums the modifiers of every weapon attribute whose tag the stack is in and runs the formula once for the hand
+     * (see {@link WeaponBonus}). The off hand only gets the shield bonus, applied on top of the main hand's result.
+     */
     @Unique
     private double attributes_ld$applyHand(ItemStack stack, double damage, boolean offHand) {
         if (stack.isEmpty()) {
             return damage;
         }
+        WeaponBonus bonus = new WeaponBonus();
         for (Map.Entry<TagKey<Item>, String> entry : attributes_ld$weaponTagAttributes.entrySet()) {
             boolean shield = SHIELD_ATTRIBUTE.equals(entry.getValue());
             if (shield != offHand || !stack.is(entry.getKey())) {
@@ -177,32 +212,31 @@ public abstract class PlayerEntityMixin extends LivingEntity {
             if (instance != null) {
                 Holder<Attribute> twin = AttributeRegistry.percentTwin(entry.getValue()).orElse(null);
                 double percent = twin != null && this.getAttributes().hasAttribute(twin) ? this.getAttributeValue(twin) : 0.0;
-                damage = attributes_ld$formula(damage, instance, percent);
+                attributes_ld$collect(bonus, instance, percent);
             }
         }
-        return damage;
+        return bonus.isEmpty() ? damage : bonus.apply(damage);
     }
 
     /**
-     * Same formula as before: (damage * (1 + b) + a) * product(1 + t). b sums the weapon attribute's
-     * ADD_MULTIPLIED_BASE modifiers (skill nodes, +5% = 0.05), a sums its ADD_VALUE ones as flat damage
-     * (origin powers, e.g. +2 or -4), t are its ADD_MULTIPLIED_TOTAL ones. Raw modifiers are read, so negative
-     * amounts work even though the attribute itself can't go below 0. The attribute's "_percent" twin (percent points,
-     * 232 = +232%, carried by armor so Dungeon Difficulty can scale it) adds percent / 100 to b.
+     * Adds one weapon attribute to the hand's sum: its ADD_MULTIPLIED_BASE modifiers (skill nodes, +5% = 0.05) to b,
+     * its ADD_VALUE ones as flat damage (origin powers, e.g. +2 or -4) to a, its ADD_MULTIPLIED_TOTAL ones to the
+     * product t. Raw modifiers are read, so negative amounts work even though the attribute itself can't go below 0.
+     * The attribute's "_percent" twin (percent points, 232 = +232%, carried by armor so Dungeon Difficulty can scale
+     * it) adds percent / 100 to b.
      */
     @Unique
-    private static double attributes_ld$formula(double damage, AttributeInstance instance, double percent) {
-        double a = 0.0;
-        double b = percent / 100.0;
-        double t = 1.0;
+    private static void attributes_ld$collect(WeaponBonus bonus, AttributeInstance instance, double percent) {
+        if (percent != 0.0) {
+            bonus.addPercentPoints(percent);
+        }
         for (AttributeModifier modifier : instance.getModifiers()) {
             switch (modifier.operation()) {
-                case ADD_VALUE -> a += modifier.amount();
-                case ADD_MULTIPLIED_BASE -> b += modifier.amount();
-                case ADD_MULTIPLIED_TOTAL -> t *= 1.0 + modifier.amount();
+                case ADD_VALUE -> bonus.addFlat(modifier.amount());
+                case ADD_MULTIPLIED_BASE -> bonus.addBase(modifier.amount());
+                case ADD_MULTIPLIED_TOTAL -> bonus.addTotal(modifier.amount());
             }
         }
-        return (damage * (1.0 + b) + a) * t;
     }
 
     /** Attack damage as vanilla computes it, leaving out our own modifier. */
