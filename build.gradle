@@ -94,3 +94,12 @@ publishing {
         // retrieving dependencies.
     }
 }
+
+// Dev only: `./gradlew runServer -PskipTest` runs the attack-damage skip self-test (dev/SkipSelfTest) and stops.
+loom {
+    runs {
+        server {
+            if (project.hasProperty("skipTest")) vmArg "-Dattributes_ld.skipTest=true"
+        }
+    }
+}

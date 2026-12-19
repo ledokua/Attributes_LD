@@ -33,7 +33,15 @@ public final class AttributesLdConfig {
                 save(defaults);
                 return defaults;
             }
+            if (loaded.percentConverters == null) {
+                loaded.percentConverters = new LinkedHashMap<>();
+            }
+            int before = loaded.enabledAttributes.size() + loaded.percentConverters.size();
             defaults.enabledAttributes.forEach(loaded.enabledAttributes::putIfAbsent);
+            defaults.percentConverters.forEach(loaded.percentConverters::putIfAbsent);
+            if (loaded.enabledAttributes.size() + loaded.percentConverters.size() != before) {
+                save(loaded); // write new attributes (e.g. sword_damage) into the existing file
+            }
             return loaded;
         } catch (IOException | JsonParseException e) {
             save(defaults);
@@ -53,6 +61,12 @@ public final class AttributesLdConfig {
 
     public static final class ConfigData {
         public Map<String, Boolean> enabledAttributes = new LinkedHashMap<>();
+        /**
+         * Percent-point converters (registered as attributes_ld:<key>): the player's value v becomes an
+         * ADD_MULTIPLIED_BASE modifier of v / 100 on the target attribute. Set a target to "" to turn one off
+         * (the attribute stays registered for items that carry it). Needs a restart.
+         */
+        public Map<String, String> percentConverters = new LinkedHashMap<>();
 
         public boolean isEnabled(String attributeId) {
             return enabledAttributes.getOrDefault(attributeId, false);
@@ -76,6 +90,18 @@ public final class AttributesLdConfig {
             data.enabledAttributes.put("rogue_weapon_damage", true);
             data.enabledAttributes.put("paladin_weapon_damage", true);
             data.enabledAttributes.put("archer_melee_damage", true);
+            data.enabledAttributes.put("sword_damage", true);
+            data.enabledAttributes.put("berserker_weapon_damage", true);
+            data.enabledAttributes.put("forcemaster_weapon_damage", true);
+            data.enabledAttributes.put("bard_weapon_damage", true);
+            data.enabledAttributes.put("deadeye_weapon_damage", true);
+            data.enabledAttributes.put("war_archer_weapon_damage", true);
+            data.enabledAttributes.put("tundra_hunter_weapon_damage", true);
+            data.percentConverters.put("ranged_damage_percent", "ranged_weapon:damage");
+            for (String school : new String[]{"arcane", "fire", "frost", "healing", "air", "earth", "water",
+                    "lightning", "nature", "soul"}) {
+                data.percentConverters.put(school + "_power_percent", "spell_power:" + school);
+            }
             return data;
         }
     }

@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#berserker_rpg:berserker_axes",
+      "required": false
+    },
+    {
+      "id": "#rogues:double_axes",
+      "required": false
+    },
+    {
+      "id": "#rpg_series:weapon_type/double_axe",
+      "required": false
+    }
+  ]
+}

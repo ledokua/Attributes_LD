@@ -2,7 +2,15 @@
   "replace": false,
   "values": [
     {
+      "id": "#paladins:claymores",
+      "required": false
+    },
+    {
       "id": "#rpg_series:weapon_type/claymore",
+      "required": false
+    },
+    {
+      "id": "#paladins:maces",
       "required": false
     },
     {
@@ -10,11 +18,11 @@
       "required": false
     },
     {
-      "id": "#rpg_series:weapon_type/hammer",
+      "id": "#paladins:great_hammers",
       "required": false
     },
     {
-      "id": "#rpg_series:weapon_type/shield",
+      "id": "#rpg_series:weapon_type/hammer",
       "required": false
     }
   ]

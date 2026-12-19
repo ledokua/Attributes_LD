@@ -17,5 +17,8 @@ public abstract class PlayerDefaultAttributesMixin {
         for (var attribute : AttributeRegistry.getEnabledAttributes().values()) {
             builder.add(attribute);
         }
+        for (var attribute : AttributeRegistry.getPlayerPercentAttributes()) {
+            builder.add(attribute);
+        }
     }
 }

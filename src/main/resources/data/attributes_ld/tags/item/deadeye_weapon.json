@@ -1,0 +1,13 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#attributes_ld:sickle",
+      "required": false
+    },
+    {
+      "id": "#attributes_ld:dagger",
+      "required": false
+    }
+  ]
+}

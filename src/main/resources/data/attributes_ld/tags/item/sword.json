@@ -1,0 +1,195 @@
+{
+  "replace": false,
+  "values": [
+    "minecraft:wooden_sword",
+    "minecraft:stone_sword",
+    "minecraft:iron_sword",
+    "minecraft:golden_sword",
+    "minecraft:diamond_sword",
+    "minecraft:netherite_sword",
+    {
+      "id": "#c:swords",
+      "required": false
+    },
+    {
+      "id": "arsenal:unique_longsword_sw",
+      "required": false
+    },
+    {
+      "id": "berserker_rpg:unique_sword_1",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:amaramber_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:deepsilver_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:energy_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:flowglaze_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:glacite_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:glistering_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:malarite_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:rage_of_stars",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:shattered_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:starfire_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:starlit_diamond_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:thermal_springstone_sword",
+      "required": false
+    },
+    {
+      "id": "eternal_starlight:unrealium_sword",
+      "required": false
+    },
+    {
+      "id": "aquamirae:remnant_saber",
+      "required": false
+    },
+    {
+      "id": "aquamirae:shatterblade",
+      "required": false
+    },
+    {
+      "id": "aquamirae:terrible_blade",
+      "required": false
+    },
+    {
+      "id": "saintsdragons:blood_tempest_katana",
+      "required": false
+    },
+    {
+      "id": "saintsdragons:dragonlord_sword",
+      "required": false
+    },
+    {
+      "id": "saintsdragons:worldroot_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:bloodthirster",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:bluemoon_shortsword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:crucible_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:darkin_blade",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:dawnbreaker",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:empowered_dawnbreaker",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:dragonbane",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:excalibur",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:featherlight",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:freyr_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:frostmourne",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:lich_bane",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:master_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:moonlight_shortsword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:holy_moonlight_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:nightlords_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:nights_edge_item",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:rageblade",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:silver_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:simons_blade",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:skofnung",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:sting",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:translucent_sword",
+      "required": false
+    },
+    {
+      "id": "soulsweapons:bloodlust",
+      "required": false
+    }
+  ]
+}

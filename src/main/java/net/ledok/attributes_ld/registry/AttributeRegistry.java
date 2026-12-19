@@ -14,6 +14,11 @@ import java.util.Optional;
 
 public class AttributeRegistry {
     private static final Map<String, Holder<Attribute>> ATTRIBUTES = new LinkedHashMap<>();
+    /** weapon attribute name -> its "_percent" twin (percent points added to the formula's b). */
+    private static final Map<String, Holder<Attribute>> PERCENT_TWINS = new LinkedHashMap<>();
+    /** converter attribute name -> target attribute id (percent points -> ADD_MULTIPLIED_BASE on the target). */
+    private static final Map<String, Holder<Attribute>> CONVERTERS = new LinkedHashMap<>();
+    private static final Map<String, ResourceLocation> CONVERTER_TARGETS = new LinkedHashMap<>();
     private static AttributesLdConfig.ConfigData config;
 
     private static Holder<Attribute> registerAttribute(String name, Attribute attribute) {
@@ -43,6 +48,66 @@ public class AttributeRegistry {
         registerAttribute("rogue_weapon_damage", new RogueWeaponDamageAttribute());
         registerAttribute("paladin_weapon_damage", new PaladinWeaponDamageAttribute());
         registerAttribute("archer_melee_damage", new ArcherMeleeDamageAttribute());
+        registerAttribute("sword_damage", new WeaponDamageAttribute("sword_damage"));
+        registerAttribute("berserker_weapon_damage", new WeaponDamageAttribute("berserker_weapon_damage"));
+        registerAttribute("forcemaster_weapon_damage", new WeaponDamageAttribute("forcemaster_weapon_damage"));
+        registerAttribute("bard_weapon_damage", new WeaponDamageAttribute("bard_weapon_damage"));
+        registerAttribute("deadeye_weapon_damage", new WeaponDamageAttribute("deadeye_weapon_damage"));
+        registerAttribute("war_archer_weapon_damage", new WeaponDamageAttribute("war_archer_weapon_damage"));
+        registerAttribute("tundra_hunter_weapon_damage", new WeaponDamageAttribute("tundra_hunter_weapon_damage"));
+    }
+
+    /**
+     * Percent-point attributes (1.2.0): Dungeon Difficulty can only scale flat ADD_VALUE stats on items, so armor carries
+     * a plain number (232 = +232%) that grows with the item level, and this mod turns the player's total into a %.
+     * Every weapon attribute gets a twin "<name>_percent" (added to b in the weapon formula); the converters from the
+     * config ("ranged_damage_percent" -> ranged_weapon:damage, "<school>_power_percent" -> spell_power:<school>) become
+     * one ADD_MULTIPLIED_BASE modifier on their target attribute.
+     */
+    private static void registerPercentAttributes() {
+        for (String name : new java.util.ArrayList<>(ATTRIBUTES.keySet())) {
+            String twin = name + "_percent";
+            PERCENT_TWINS.put(name, Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
+                    ResourceLocation.fromNamespaceAndPath("attributes_ld", twin), new PercentAttribute(twin)));
+        }
+        for (Map.Entry<String, String> entry : config.percentConverters.entrySet()) {
+            if (ATTRIBUTES.containsKey(entry.getKey()) || entry.getKey().endsWith("_percent") && PERCENT_TWINS.containsKey(
+                    entry.getKey().substring(0, entry.getKey().length() - "_percent".length()))) {
+                continue; // name taken by a weapon attribute or a twin
+            }
+            String targetId = entry.getValue() == null ? "" : entry.getValue().trim();
+            ResourceLocation target = targetId.isEmpty() ? null : ResourceLocation.tryParse(targetId);
+            CONVERTERS.put(entry.getKey(), Registry.registerForHolder(BuiltInRegistries.ATTRIBUTE,
+                    ResourceLocation.fromNamespaceAndPath("attributes_ld", entry.getKey()), new PercentAttribute(entry.getKey())));
+            if (target != null) {
+                CONVERTER_TARGETS.put(entry.getKey(), target);
+            }
+        }
+    }
+
+    /** The "_percent" twin of an enabled weapon attribute. */
+    public static Optional<Holder<Attribute>> percentTwin(String name) {
+        return Optional.ofNullable(PERCENT_TWINS.get(name));
+    }
+
+    /** Twins of the enabled weapon attributes plus all converters: added to players. */
+    public static java.util.List<Holder<Attribute>> getPlayerPercentAttributes() {
+        java.util.List<Holder<Attribute>> list = new java.util.ArrayList<>();
+        PERCENT_TWINS.forEach((name, holder) -> {
+            if (isEnabled(name)) {
+                list.add(holder);
+            }
+        });
+        list.addAll(CONVERTERS.values());
+        return list;
+    }
+
+    public static Map<String, Holder<Attribute>> getConverters() {
+        return CONVERTERS;
+    }
+
+    public static ResourceLocation converterTarget(String name) {
+        return CONVERTER_TARGETS.get(name);
     }
 
     public static Optional<Holder<Attribute>> get(String name) {
@@ -63,8 +128,13 @@ public class AttributeRegistry {
         return enabled;
     }
 
-    public static void register() {
+    /** Called from Attributes' static init (AttributesRegisterMixin) and again from the mod init; runs once. */
+    public static synchronized void register() {
+        if (config != null) {
+            return;
+        }
         config = AttributesLdConfig.load();
         registerAll();
+        registerPercentAttributes();
     }
 }

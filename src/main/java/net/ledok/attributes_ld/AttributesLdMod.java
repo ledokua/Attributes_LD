@@ -10,5 +10,6 @@ public class AttributesLdMod implements ModInitializer {
     public void onInitialize() {
         AttributeRegistry.register();
         EntityAttributeRegistry.register();
+        net.ledok.attributes_ld.dev.SkipSelfTest.register();
     }
 }

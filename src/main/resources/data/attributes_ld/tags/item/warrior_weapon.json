@@ -12,6 +12,14 @@
     {
       "id": "#rpg_series:weapon_type/claymore",
       "required": false
+    },
+    {
+      "id": "#attributes_ld:mace",
+      "required": false
+    },
+    {
+      "id": "#attributes_ld:sword",
+      "required": false
     }
   ]
 }

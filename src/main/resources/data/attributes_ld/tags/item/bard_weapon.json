@@ -1,0 +1,9 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "#bards_rpg:rapiers",
+      "required": false
+    }
+  ]
+}
