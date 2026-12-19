@@ -32,11 +32,14 @@
 
 No Critical or High findings.
 
+**Status 2026-12-20:** all five Mediums are fixed (1.2.2 is live); the M5 commits are not pushed yet. Lows (1.2.3, not committed): L3, L4, L5 fixed; L2 partly; L1 documented, display change needs LeDok.
+
 ---
 
 ## Medium
 
 ### M1. Registry contents come from a local, unsynced config file, so config drift breaks joins and bad keys crash startup
+**Status: fixed in 1.2.2 (live 2026-12-20).** Converter names are fixed in code (`config/PercentConverters.java`, same 11 and order as 1.2.1); the config only sets targets; unknown keys are ignored with a warning, invalid targets turn the converter off with a warning.
 `src/main/java/net/ledok/attributes_ld/registry/AttributeRegistry.java:73-85`, `config/AttributesLdConfig.java:23-50`
 
 **Problem.** Every key in `percentConverters` becomes a registry entry `attributes_ld:<key>`. This happens on both
@@ -60,6 +63,7 @@ client and server, each reading its own `config/attributes_ld.json`. The pack sh
 - Validate keys with `ResourceLocation.isValidPath`, skip invalid ones and log a warning.
 
 ### M2. A config parse error silently replaces the owner's config with defaults
+**Status: fixed in 1.2.2 (live 2026-12-20).** A parse error is logged and the file is left alone (defaults in memory only); `null` counts as off; write errors are logged.
 `config/AttributesLdConfig.java:46-47, 58, 72`
 
 **Problem.**
@@ -77,6 +81,7 @@ edited file is gone, so nobody notices until the balance is wrong.
 - Log the `IOException` in `save()`.
 
 ### M3. Overlapping weapon tags compound multiplicatively, and flat bonuses get multiplied by later tags
+**Status: fixed in 1.2.2 (live 2026-12-20).** Additive: all matching tags of a hand are summed and the formula runs once (`util/WeaponBonus.java`), so each matching class counts but nothing compounds. The off-hand shield bonus still applies on top of the main hand.
 `mixin/PlayerEntityMixin.java:166-206` together with the tag data
 
 **Problem.** `applyHand` runs the full formula `(d*(1+b)+a)*t` once for every tag the item is in, in registration order.
@@ -104,6 +109,7 @@ As a result:
 If compounding is intended, document it next to the formula and in the codex.
 
 ### M4. Better Combat off-hand attacks use the main-hand weapon's type bonus
+**Status: fixed in 1.2.2 (live 2026-12-20).** The bonus is also recomputed at the start of every server-side `Player.attack`, so Better Combat's swapped off-hand hit uses the off-hand weapon. Dev self-test passes; not yet checked with real players.
 `mixin/PlayerEntityMixin.java:107-108, 166-172`
 
 **Problem.**
@@ -123,6 +129,7 @@ get the sword multiplier and the dagger's type attributes never apply. Hits with
 - Option 2: accept the behaviour and document it.
 
 ### M5. Live source is uncommitted; client and server run different versions
+**Status: fixed (2026-12-20), push pending.** 1.2.1 committed as 59c2ea0 and 1.2.2 as e6bc130 on master (local; LeDok said not to push yet). Pack and server both run 1.2.2.
 Repository state (`git status`)
 
 **Problem.**
@@ -142,6 +149,7 @@ README that the mismatch is intended.
 ## Low
 
 ### L1. The displayed attribute values do not match what the mod applies
+**Status: documented in 1.2.3; changing the display needs LeDok.** `WeaponDamageAttribute` now says these attributes are modifier containers (raw modifiers are read; base value and clamp unused). Showing the real % (rebase to 1, or a tooltip/panel provider) changes what players see in Kev's panel and touches the client: a design choice, not done.
 `mixin/PlayerEntityMixin.java:193-206`, `attribute/*DamageAttribute.java` (min 0, max 10240)
 
 **Problem.**
@@ -157,6 +165,7 @@ README that the mismatch is intended.
 - Or rebase each attribute to a base of 1 and use `getValue() - 1` as the percent.
 
 ### L2. Fragile edge cases in the damage math
+**Status: partly fixed in 1.2.3.** A NaN/infinite result is no longer written (bonus skipped, warning logged once). Not changed: the base≈0 case and `max(0, damage)`. They only matter when attack damage is already 0, and an ADD_VALUE modifier there would be re-multiplied by the other multipliers, which is the problem the ratio modifier exists to avoid. The risk is bigger than the effect.
 `mixin/PlayerEntityMixin.java:111, 113-126`
 
 **Problem.**
@@ -171,6 +180,7 @@ README that the mismatch is intended.
 - Guard against `Double.isFinite(wanted)` and log once.
 
 ### L3. A redundant override of the player attribute supplier at init
+**Status: fixed in 1.2.3.** `EntityAttributeRegistry` deleted; players get the attributes from `PlayerDefaultAttributesMixin` only (dev self-test: the fake player still has them).
 `registry/EntityAttributeRegistry.java:9-13`
 
 **Problem.**
@@ -188,6 +198,7 @@ README that the mismatch is intended.
 **Fix.** Delete `EntityAttributeRegistry` and rely on the mixin.
 
 ### L4. The recompute runs at the head of the tick, before the equipment modifiers update
+**Status: fixed in 1.2.3.** The tick hook runs at RETURN of `Player.tick`, after the equipment modifiers update; dev self-test checks a flat bonus right on the swap tick.
 `mixin/PlayerEntityMixin.java:70-93`
 
 **Problem.** After a weapon swap, the hook sees the new item at `Player.tick` HEAD. The item's own attack-damage
@@ -200,6 +211,7 @@ non-zero. The effect on damage is negligible.
 **Fix.** Inject at `TAIL`. Optionally, also hook `onEquipItem` or the end of `collectEquipmentChanges`.
 
 ### L5. Packaging and maintainability
+**Status: fixed in 1.2.3.** `dev/` is excluded from the release jar and loaded by name only with `-Dattributes_ld.skipTest`; `DevFlags.noSkip` is read only when that flag is on. `fabric-api` declared in `depends`. Missing icon line removed. The 16 duplicate attribute classes merged into `WeaponDamageAttribute` (same keys and ranges). Converter modifier ids and target holders cached in `AttributeRegistry`. Not changed: the `getModifiers()` copy (vanilla API; cost minor since the 1.2.1 skip).
 - **Dev test in production jar:** `dev/SkipSelfTest.java` and `util/DevFlags.java` ship in the jar. The self-test is
   gated only by a system property and calls `server.halt`. `DevFlags.noSkip` is a public mutable static that is read on
   every player tick. Move both to a dev source set or strip them from the jar.

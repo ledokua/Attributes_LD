@@ -23,6 +23,11 @@ public class AttributeRegistry {
     /** converter attribute name -> target attribute id (percent points -> ADD_MULTIPLIED_BASE on the target). */
     private static final Map<String, Holder<Attribute>> CONVERTERS = new LinkedHashMap<>();
     private static final Map<String, ResourceLocation> CONVERTER_TARGETS = new LinkedHashMap<>();
+    /** Converter name -> its modifier id on the target (attributes_ld:<name>). */
+    private static final Map<String, ResourceLocation> CONVERTER_MODIFIER_IDS = new LinkedHashMap<>();
+    /** Converter name -> target holder, looked up once on first use (the target may be another mod's attribute). */
+    private static final Map<String, Optional<Holder<Attribute>>> CONVERTER_TARGET_HOLDERS =
+            new java.util.concurrent.ConcurrentHashMap<>();
     private static AttributesLdConfig.ConfigData config;
 
     private static Holder<Attribute> registerAttribute(String name, Attribute attribute) {
@@ -36,22 +41,22 @@ public class AttributeRegistry {
     }
 
     private static void registerAll() {
-        registerAttribute("dagger_damage", new DaggerDamageAttribute());
-        registerAttribute("axe_damage", new AxeDamageAttribute());
-        registerAttribute("spear_damage", new SpearDamageAttribute());
-        registerAttribute("sickle_damage", new SickleDamageAttribute());
-        registerAttribute("mace_damage", new MaceDamageAttribute());
-        registerAttribute("claymore_damage", new ClaymoreDamageAttribute());
-        registerAttribute("hammer_damage", new HammerDamageAttribute());
-        registerAttribute("stave_damage", new StaveDamageAttribute());
-        registerAttribute("wand_damage", new WandDamageAttribute());
-        registerAttribute("glaive_damage", new GlaiveDamageAttribute());
-        registerAttribute("shield_bonus", new ShieldBonusAttribute());
-        registerAttribute("knuckles_damage", new KnucklesDamageAttribute());
-        registerAttribute("warrior_weapon_damage", new WarriorWeaponDamageAttribute());
-        registerAttribute("rogue_weapon_damage", new RogueWeaponDamageAttribute());
-        registerAttribute("paladin_weapon_damage", new PaladinWeaponDamageAttribute());
-        registerAttribute("archer_melee_damage", new ArcherMeleeDamageAttribute());
+        registerAttribute("dagger_damage", new WeaponDamageAttribute("dagger_damage"));
+        registerAttribute("axe_damage", new WeaponDamageAttribute("axe_damage"));
+        registerAttribute("spear_damage", new WeaponDamageAttribute("spear_damage"));
+        registerAttribute("sickle_damage", new WeaponDamageAttribute("sickle_damage"));
+        registerAttribute("mace_damage", new WeaponDamageAttribute("mace_damage"));
+        registerAttribute("claymore_damage", new WeaponDamageAttribute("claymore_damage"));
+        registerAttribute("hammer_damage", new WeaponDamageAttribute("hammer_damage"));
+        registerAttribute("stave_damage", new WeaponDamageAttribute("stave_damage"));
+        registerAttribute("wand_damage", new WeaponDamageAttribute("wand_damage"));
+        registerAttribute("glaive_damage", new WeaponDamageAttribute("glaive_damage"));
+        registerAttribute("shield_bonus", new WeaponDamageAttribute("shield_bonus"));
+        registerAttribute("knuckles_damage", new WeaponDamageAttribute("knuckles_damage"));
+        registerAttribute("warrior_weapon_damage", new WeaponDamageAttribute("warrior_weapon_damage"));
+        registerAttribute("rogue_weapon_damage", new WeaponDamageAttribute("rogue_weapon_damage"));
+        registerAttribute("paladin_weapon_damage", new WeaponDamageAttribute("paladin_weapon_damage"));
+        registerAttribute("archer_melee_damage", new WeaponDamageAttribute("archer_melee_damage"));
         registerAttribute("sword_damage", new WeaponDamageAttribute("sword_damage"));
         registerAttribute("berserker_weapon_damage", new WeaponDamageAttribute("berserker_weapon_damage"));
         registerAttribute("forcemaster_weapon_damage", new WeaponDamageAttribute("forcemaster_weapon_damage"));
@@ -88,6 +93,7 @@ public class AttributeRegistry {
             if (target != null) {
                 CONVERTER_TARGETS.put(entry.getKey(), target);
             }
+            CONVERTER_MODIFIER_IDS.put(entry.getKey(), ResourceLocation.fromNamespaceAndPath("attributes_ld", entry.getKey()));
         }
     }
 
@@ -114,6 +120,22 @@ public class AttributeRegistry {
 
     public static ResourceLocation converterTarget(String name) {
         return CONVERTER_TARGETS.get(name);
+    }
+
+    /**
+     * The converter's target attribute, or null when it has none or the target isn't registered (e.g. Spell Power not
+     * installed). Cached: only called from player ticks, after all registries are frozen.
+     */
+    public static Holder<Attribute> converterTargetHolder(String name) {
+        return CONVERTER_TARGET_HOLDERS.computeIfAbsent(name, n -> {
+            ResourceLocation target = CONVERTER_TARGETS.get(n);
+            return target == null ? Optional.empty()
+                    : BuiltInRegistries.ATTRIBUTE.getHolder(target).map(holder -> (Holder<Attribute>) holder);
+        }).orElse(null);
+    }
+
+    public static ResourceLocation converterModifierId(String name) {
+        return CONVERTER_MODIFIER_IDS.get(name);
     }
 
     public static Optional<Holder<Attribute>> get(String name) {

@@ -26,7 +26,7 @@ public final class SkipSelfTest {
     }
 
     public static void register() {
-        if (!Boolean.getBoolean("attributes_ld.skipTest")) {
+        if (!DevFlags.ENABLED) {
             return;
         }
         ServerLifecycleEvents.SERVER_STARTED.register(server -> {
@@ -70,6 +70,7 @@ public final class SkipSelfTest {
      */
     private static int auditChecks(FakePlayer player) {
         int fails = 0;
+        Holder<Attribute> sword = AttributeRegistry.get("sword_damage").orElseThrow();
         player.getAttribute(Attributes.ATTACK_DAMAGE).setBaseValue(1.0);
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
         player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
@@ -103,6 +104,17 @@ public final class SkipSelfTest {
         inventory.offhand.set(0, off);
         player.doTick();
         fails += expect(player, "M4 next tick, back to the sword", 0.1);
+        // L4 (1.2.3): a flat bonus after a weapon swap must use the new weapon's damage on the same tick.
+        player.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        player.getAttribute(sword).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_flat"), 2.0, AttributeModifier.Operation.ADD_VALUE));
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STICK));
+        player.doTick();
+        player.doTick();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.IRON_SWORD));
+        player.doTick();
+        // iron sword: 1 + 5 = 6; +10% sword node and +2 flat: 6 * 1.1 + 2 = 8.6 -> bonus 8.6 / 6 - 1
+        fails += expect(player, "L4 same tick after swapping to the sword", 8.6 / 6.0 - 1.0);
         return fails;
     }
 

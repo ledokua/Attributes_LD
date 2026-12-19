@@ -79,6 +79,8 @@ java {
 }
 
 jar {
+    // Dev self-test (runServer -PskipTest) stays out of the release jar (audit L5).
+    exclude "net/ledok/attributes_ld/dev/**"
     from("LICENSE") {
         rename { "${it}_${project.archives_base_name}" }
     }

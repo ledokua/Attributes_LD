@@ -19,6 +19,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -54,6 +56,10 @@ public abstract class PlayerEntityMixin extends LivingEntity {
 
     @Unique
     private static Map<TagKey<Item>, String> attributes_ld$weaponTagAttributes;
+    @Unique
+    private static final Logger ATTRIBUTES_LD_LOGGER = LoggerFactory.getLogger("attributes_ld");
+    @Unique
+    private static boolean attributes_ld$loggedNonFinite;
 
     protected PlayerEntityMixin(EntityType<? extends LivingEntity> entityType, Level world) {
         super(entityType, world);
@@ -73,7 +79,11 @@ public abstract class PlayerEntityMixin extends LivingEntity {
     @Unique
     private int attributes_ld$lastTick;
 
-    @Inject(method = "tick", at = @At("HEAD"))
+    /**
+     * At RETURN (1.2.3, audit L4; was HEAD): by then LivingEntity.tick has applied the held items' own attribute modifiers
+     * (detectEquipmentUpdates), so after a weapon swap the ratio uses the new weapon's base damage on the same tick.
+     */
+    @Inject(method = "tick", at = @At("RETURN"))
     private void attributes_ld$updateAttackDamageAttribute(CallbackInfo ci) {
         // Server only: the server syncs attack damage (with this modifier) to the client.
         if (this.level().isClientSide) {
@@ -85,7 +95,7 @@ public abstract class PlayerEntityMixin extends LivingEntity {
         Item main = this.getMainHandItem().getItem();
         Item off = this.getOffhandItem().getItem();
         int age = this.tickCount - this.attributes_ld$lastTick;
-        if (!net.ledok.attributes_ld.util.DevFlags.noSkip
+        if (!(net.ledok.attributes_ld.util.DevFlags.ENABLED && net.ledok.attributes_ld.util.DevFlags.noSkip)
                 && map.attributes_ld$version() == this.attributes_ld$lastVersion && main == this.attributes_ld$lastMain
                 && off == this.attributes_ld$lastOff && age >= 0 && age < FULL_EVERY_TICKS) {
             return;
@@ -140,6 +150,16 @@ public abstract class PlayerEntityMixin extends LivingEntity {
 
         // Wanted bonus as a fraction of the damage without our modifier (0 = no modifier).
         double wanted = base > EPSILON ? Math.max(0.0, damage) / base - 1.0 : 0.0;
+        if (!Double.isFinite(wanted)) {
+            // A NaN/infinite modifier from some mod (audit L2): don't write it, or attack damage becomes 0.
+            if (!attributes_ld$loggedNonFinite) {
+                attributes_ld$loggedNonFinite = true;
+                ATTRIBUTES_LD_LOGGER.warn("Weapon bonus for {} is not a finite number (base {}, damage {}); "
+                        + "a weapon attribute modifier is NaN or infinite. Bonus skipped (logged once).",
+                        this.getName().getString(), base, damage);
+            }
+            wanted = 0.0;
+        }
         AttributeModifier current = attackDamage.getModifier(ATTRIBUTES_LD_MODIFIER_ID);
         if (Math.abs(wanted) <= EPSILON) {
             if (current != null) {
@@ -165,16 +185,15 @@ public abstract class PlayerEntityMixin extends LivingEntity {
     @Unique
     private void attributes_ld$updatePercentConverters() {
         for (Map.Entry<String, Holder<Attribute>> entry : AttributeRegistry.getConverters().entrySet()) {
-            ResourceLocation targetId = AttributeRegistry.converterTarget(entry.getKey());
-            if (targetId == null || !this.getAttributes().hasAttribute(entry.getValue())) {
+            Holder<Attribute> target = AttributeRegistry.converterTargetHolder(entry.getKey());
+            if (target == null || !this.getAttributes().hasAttribute(entry.getValue())) {
                 continue;
             }
-            Holder<Attribute> target = BuiltInRegistries.ATTRIBUTE.getHolder(targetId).orElse(null);
-            AttributeInstance instance = target == null ? null : this.getAttribute(target);
+            AttributeInstance instance = this.getAttribute(target);
             if (instance == null) {
                 continue;
             }
-            ResourceLocation id = ResourceLocation.fromNamespaceAndPath("attributes_ld", entry.getKey());
+            ResourceLocation id = AttributeRegistry.converterModifierId(entry.getKey());
             double wanted = this.getAttributeValue(entry.getValue()) / 100.0;
             AttributeModifier current = instance.getModifier(id);
             if (Math.abs(wanted) <= EPSILON) {
