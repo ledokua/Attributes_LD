@@ -115,7 +115,47 @@ public final class SkipSelfTest {
         player.doTick();
         // iron sword: 1 + 5 = 6; +10% sword node and +2 flat: 6 * 1.1 + 2 = 8.6 -> bonus 8.6 / 6 - 1
         fails += expect(player, "L4 same tick after swapping to the sword", 8.6 / 6.0 - 1.0);
+        fails += displayChecks(player);
         return fails;
+    }
+
+    /**
+     * L1 (1.2.4): the shown value of a weapon attribute is its real percent; the damage bonus stays what 1.2.3 gives.
+     * Runs after the L4 state: iron sword (6 damage), sword_damage +10% and +2 flat.
+     */
+    private static int displayChecks(FakePlayer player) {
+        int fails = 0;
+        Holder<Attribute> sword = AttributeRegistry.get("sword_damage").orElseThrow();
+        Holder<Attribute> axe = AttributeRegistry.get("axe_damage").orElseThrow();
+        Holder<Attribute> dagger = AttributeRegistry.get("dagger_damage").orElseThrow();
+        fails += shown(player, sword, "mixed +10% and +2 flat", 0.1);
+        fails += shown(player, axe, "percent +50%", 0.5);
+        player.getAttribute(dagger).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_neg"), -0.3, AttributeModifier.Operation.ADD_MULTIPLIED_BASE));
+        fails += shown(player, dagger, "negative -30%", -0.3);
+        player.getAttribute(dagger).removeModifier(ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_neg"));
+        player.getAttribute(dagger).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_flat"), 2.0, AttributeModifier.Operation.ADD_VALUE));
+        fails += shown(player, dagger, "flat only +2", 0.0);
+        player.getAttribute(dagger).removeModifier(ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_flat"));
+        fails += shown(player, dagger, "no modifiers", 0.0);
+        player.getAttribute(sword).addTransientModifier(new AttributeModifier(
+                ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_total"), 0.15, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+        fails += shown(player, sword, "mixed +10%, x1.15, +2 flat", 1.1 * 1.15 - 1.0);
+        player.doTick();
+        // damage unchanged from 1.2.3: (6 * 1.1 + 2) * 1.15 = 9.89 -> bonus 9.89 / 6 - 1
+        fails += expect(player, "L1 damage with the shown value changed", (6.0 * 1.1 + 2.0) * 1.15 / 6.0 - 1.0);
+        player.getAttribute(sword).removeModifier(ResourceLocation.fromNamespaceAndPath("attributes_ld", "audit_total"));
+        player.doTick();
+        fails += expect(player, "L1 damage back to the L4 value", 8.6 / 6.0 - 1.0);
+        return fails;
+    }
+
+    private static int shown(FakePlayer player, Holder<Attribute> attribute, String label, double wanted) {
+        double value = player.getAttributeValue(attribute);
+        boolean ok = Math.abs(value - wanted) < 1.0E-6;
+        LOG.info("[skipTest] L1 shown value, {}: {} (want {}) {}", label, value, wanted, ok ? "OK" : "MISMATCH");
+        return ok ? 0 : 1;
     }
 
     private static int expect(FakePlayer player, String label, double wanted) {

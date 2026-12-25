@@ -50,4 +50,18 @@ public final class WeaponBonus {
     public double apply(double damage) {
         return (damage * (1.0 + base) + flat) * total;
     }
+
+    /**
+     * What the percent modifiers do to damage, as a fraction ({@code (1 + Σb) * Π(1 + t) - 1}; +5% = 0.05): the
+     * attribute's shown value (audit L1, 1.2.4). Flat bonuses are left out, as they don't scale with the weapon; for a
+     * weapon of damage d, {@code apply(d) == d * (1 + percentPart()) + flat() * Π(1 + t)}.
+     */
+    public double percentPart() {
+        return (1.0 + base) * total - 1.0;
+    }
+
+    /** The summed ADD_VALUE (flat) damage, before the total multipliers. */
+    public double flat() {
+        return flat;
+    }
 }

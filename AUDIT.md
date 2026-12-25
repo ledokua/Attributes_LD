@@ -149,7 +149,7 @@ README that the mismatch is intended.
 ## Low
 
 ### L1. The displayed attribute values do not match what the mod applies
-**Status: documented in 1.2.3; changing the display needs LeDok.** `WeaponDamageAttribute` now says these attributes are modifier containers (raw modifiers are read; base value and clamp unused). Showing the real % (rebase to 1, or a tooltip/panel provider) changes what players see in Kev's panel and touches the client: a design choice, not done.
+**Status: fixed in 1.2.4 (display only, LeDok's yes 2026-12-25; not on TEST yet).** The value of a weapon attribute is now the real percent bonus as a fraction, `(1+Σb)·Π(1+t) − 1` (`mixin/AttributeInstanceDisplayMixin.java`, `WeaponBonus.percentPart()`): +5% shows 0.05, −30% shows −0.3, flat bonuses are left out (Kev's tooltip lists them per modifier) and the descriptions say so in en/uk. Not a rebase to 1: saved player data keeps the base value, so old players would have kept base 0. The damage formula reads raw modifiers, so damage is the same as in 1.2.3 (unit tests and dev self-test). Kev's panel shows it as "5%" only with the ids in `percentAttributesBase100` of the pack's `config/attributespanel.json`: pack change for the 7 visible ones (sword, berserker_weapon, forcemaster_weapon, bard_weapon, deadeye_weapon, war_archer_weapon, tundra_hunter_weapon `_damage`), goes with the TEST folder. The other 16 stay in `compact.globalBlacklist` (LeDok: "Keep them hidden").
 `mixin/PlayerEntityMixin.java:193-206`, `attribute/*DamageAttribute.java` (min 0, max 10240)
 
 **Problem.**

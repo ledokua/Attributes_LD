@@ -3,6 +3,7 @@
   "package": "net.ledok.attributes_ld.mixin",
   "compatibilityLevel": "JAVA_17",
   "mixins": [
+    "AttributeInstanceDisplayMixin",
     "AttributeMapVersionMixin",
     "AttributesRegisterMixin",
     "PlayerDefaultAttributesMixin",

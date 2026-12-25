@@ -46,4 +46,43 @@ class WeaponBonusTest {
         assertTrue(bonus.isEmpty());
         assertEquals(7.5, bonus.apply(7.5), EPS);
     }
+
+    // Audit L1 (1.2.4): the shown value. Damage still comes from apply(), unchanged since 1.2.3.
+
+    @Test
+    void shownValueOfAPercentNodeIsThatPercent() {
+        assertEquals(0.05, new WeaponBonus().addBase(0.05).percentPart(), EPS); // panel: 5%
+    }
+
+    @Test
+    void shownValueOfANegativeBonusIsNegative() {
+        assertEquals(-0.30, new WeaponBonus().addBase(-0.30).percentPart(), EPS); // panel: -30%
+    }
+
+    @Test
+    void shownValueOfAFlatOnlyBonusIsZeroPercent() {
+        WeaponBonus bonus = new WeaponBonus().addFlat(2.0);
+        assertEquals(0.0, bonus.percentPart(), EPS);
+        assertEquals(2.0, bonus.flat(), EPS);
+    }
+
+    @Test
+    void shownValueOfMixedPercentsCombinesThem() {
+        // +10% and -4% base, x1.15 total, +2 flat: (1 + 0.06) * 1.15 - 1
+        assertEquals(1.06 * 1.15 - 1.0, new WeaponBonus().addBase(0.10).addBase(-0.04).addTotal(0.15).addFlat(2).percentPart(), EPS);
+    }
+
+    @Test
+    void shownPercentAndFlatGiveTheSameDamageAsTheFormula() {
+        double[][] cases = {{0.05, 0, 0}, {-0.3, 0, 0}, {0, 2, 0}, {0, -4, 0}, {0.1, 2, 0.15}, {-0.25, -1.5, -0.1}, {2.32, 3, 0.5}};
+        for (double[] c : cases) {
+            for (double damage : new double[] {1.0, 6.0, 12.5}) {
+                WeaponBonus bonus = new WeaponBonus().addBase(c[0]).addFlat(c[1]).addTotal(c[2]);
+                double fromShown = damage * (1.0 + bonus.percentPart()) + bonus.flat() * (1.0 + c[2]);
+                assertEquals(bonus.apply(damage), fromShown, EPS);
+                // and apply() is still the 1.2.3 formula
+                assertEquals((damage * (1.0 + c[0]) + c[1]) * (1.0 + c[2]), bonus.apply(damage), EPS);
+            }
+        }
+    }
 }
